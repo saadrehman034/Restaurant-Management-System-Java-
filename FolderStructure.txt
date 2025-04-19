@@ -1,0 +1,22 @@
+database-course-project/
+│
+├── backend/
+│   ├── db/
+│   │   ├── connection.js        # DB connection setup
+│   │   ├── queries.sql          # SQL scripts for creating tables, inserting data, etc.
+│   │   └── seed.sql             # Optional: dummy data to populate DB
+│   ├── routes/
+│   │   └── api.js               # API endpoints to interact with DB
+│   ├── server.js                # Backend server (Node.js/Express is a simple choice)
+│   └── .env                     # Environment variables (DB credentials etc.)
+│
+├── frontend/
+│   ├── css/
+│   │   └── styles.css           # Your styling
+│   ├── js/
+│   │   └── main.js              # JS to fetch data from backend, handle UI interactions
+│   ├── index.html               # Main HTML page
+│   └── assets/                  # Images or other frontend assets
+│
+├── README.md
+└── package.json                # If you're using Node.js
