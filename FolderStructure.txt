@@ -20,3 +20,48 @@ database-course-project/
 │
 ├── README.md
 └── package.json                # If you're using Node.js
+
+//
+//--
+//
+
+You can ***** run MySQL locally or use a service ***** like:
+
+XAMPP / MAMP for local hosting
+
+PlanetScale, Railway, or Render for free cloud MySQL hosting
+
+
+//
+//---
+//
+
+***** How to Connect Frontend to MySQL *****
+Backend: Use Node.js + Express to act as the middle layer.
+
+Node connects to MySQL using the mysql2 or sequelize library.
+
+You create API endpoints (like /api/users) that send queries to MySQL and return JSON.
+
+Frontend: Make HTTP requests (via fetch() or axios) to your backend API to display or send data.
+
+
+// 
+//--- 
+// 
+
+***** Tech Stack ****** (Simple Option)
+Frontend: HTML, CSS, JS
+
+Backend: Node.js + Express
+
+DB: MySQL
+
+//
+//-- 
+//
+Create your MySQL DB & table (e.g., users)
+
+Add sample data using a seed.sql
+
+Run the server with: node backend/server.js
