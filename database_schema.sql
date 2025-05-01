@@ -92,7 +92,6 @@ CREATE TABLE IF NOT EXISTS MenuItem(
     ItemName VARCHAR(100) NOT NULL,
     ItemPrice DECIMAL(10,2) NOT NULL CHECK(ItemPrice > 0),
     SectionID INT,
-    TagID INT,
 
     CONSTRAINT pk_menuItem
     PRIMARY KEY (ItemID), 
@@ -103,11 +102,24 @@ CREATE TABLE IF NOT EXISTS MenuItem(
     CONSTRAINT fk_menu_item_section
     FOREIGN KEY (sectionID) REFERENCES Section(sectionID)
     ON DELETE SET NULL
-    ON UPDATE CASCADE,
-    CONSTRAINT fk_menu_item_tag
-    FOREIGN KEY (tagID) REFERENCES Tag(tagID)
-    ON DELETE SET NULL
     ON UPDATE CASCADE
+);
+
+create table menuItemTag(		-- relation for many to many relation of items and tag 
+itemID int not null,
+tagID int not null, 
+
+CONSTRAINT pk_item_tag
+PRIMARY KEY(itemID, tagID),
+
+CONSTRAINT fk_menu_item_tag
+FOREIGN KEY (tagID) REFERENCES Tag(tagID)
+ON DELETE cascade 
+ON UPDATE CASCADE,
+CONSTRAINT fk_menu_item_id
+FOREIGN KEY (itemID) REFERENCES MenuItem(itemID)
+ON DELETE CASCADE
+ON UPDATE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS tbl(		-- "tbl" used as "table" is a reserved word
@@ -128,7 +140,7 @@ CREATE TABLE IF NOT EXISTS reservation(
     reservationID INT AUTO_INCREMENT,
     TableID INT NOT NULL,
     reservationTime TIMESTAMP NOT NULL DEFAULT(CURRENT_TIMESTAMP()),
-    status VARCHAR(100) NOT NULL DEFAULT('Pending') CHECK(status IN('pending', 'confirmed', 'cancelled')),
+    status VARCHAR(100) NOT NULL DEFAULT('pending') CHECK(status IN('pending', 'confirmed', 'cancelled')),
 
     CONSTRAINT pk_reservation 
     PRIMARY KEY (reservationID),
@@ -184,12 +196,12 @@ CREATE TABLE IF NOT EXISTS Deliveries(		-- omitted estimated time in this relati
     orderID INT NOT NULL,
     deliveryPersonID INT, 
     status VARCHAR(10) NOT NULL DEFAULT ('pending') CHECK (status IN('pending', 'delivered' , 'failed')),
-    delieveryTime TIMESTAMP, 
+    deliveryTime TIMESTAMP, 
 
     CHECK (
-        (status = 'delivered' AND delieveryTime IS NOT NULL)
+        (status = 'delivered' AND deliveryTime IS NOT NULL)
         OR
-        ((status = 'pending' OR status = 'failed') AND delieveryTime IS NULL)
+        ((status = 'pending' OR status = 'failed') AND deliveryTime IS NULL)
     ), 
 
     CONSTRAINT pk_deliveries
@@ -227,7 +239,7 @@ CREATE TABLE IF NOT EXISTS Complaint(
 
     CONSTRAINT pk_complaint
     PRIMARY KEY(complaintID), 
-    CONSTRAINT fk_compaint_order
+    CONSTRAINT fk_complaint_order
     FOREIGN KEY (orderID) REFERENCES Odr(orderID) 
     ON DELETE CASCADE
     ON UPDATE CASCADE
