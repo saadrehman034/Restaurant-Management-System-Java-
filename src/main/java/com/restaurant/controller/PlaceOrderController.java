@@ -12,11 +12,14 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.stage.Stage;
 import org.mindrot.jbcrypt.BCrypt;
 
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class PlaceOrderController {
@@ -222,22 +225,29 @@ public class PlaceOrderController {
 
     @FXML
     private void handleCheckout() {
-        if (cartItems.isEmpty()) {
-            showAlert("Error", "Your cart is empty", Alert.AlertType.ERROR);
-            return;
-        }
-
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/checkout.fxml"));
-            Parent checkoutView = loader.load();
+            Parent root = loader.load();
             CheckoutController controller = loader.getController();
-            controller.initialize(userId, selectedRestaurantId, cartItems);
+            
+            // Convert cart items to the correct type
+            List<CheckoutController.CartItem> convertedItems = new ArrayList<>();
+            for (CartItem item : cartItems) {
+                convertedItems.add(new CheckoutController.CartItem(
+                    item.getItemId(),
+                    item.getItemName(),
+                    item.getQuantity(),
+                    item.getPrice()
+                ));
+            }
+            
+            controller.initialize(userId, selectedRestaurantId, convertedItems, calculateTotal());
             
             Stage stage = (Stage) restaurantComboBox.getScene().getWindow();
-            stage.setScene(new Scene(checkoutView));
-        } catch (Exception e) {
+            stage.setScene(new Scene(root));
+        } catch (IOException e) {
             e.printStackTrace();
-            showAlert("Error", "Could not proceed to checkout", Alert.AlertType.ERROR);
+            showAlert("Error", "Could not load checkout page", Alert.AlertType.ERROR);
         }
     }
 
@@ -247,6 +257,14 @@ public class PlaceOrderController {
         alert.setHeaderText(null);
         alert.setContentText(content);
         alert.showAndWait();
+    }
+
+    private double calculateTotal() {
+        double total = 0.0;
+        for (CartItem item : cartItems) {
+            total += item.getPrice() * item.getQuantity();
+        }
+        return total;
     }
 
     // Inner classes for data models
@@ -279,22 +297,21 @@ public class PlaceOrderController {
 
     public static class CartItem {
         private int itemId;
-        private String name;
+        private String itemName;
         private int quantity;
         private double price;
 
-        public CartItem(int itemId, String name, int quantity, double price) {
+        public CartItem(int itemId, String itemName, int quantity, double price) {
             this.itemId = itemId;
-            this.name = name;
+            this.itemName = itemName;
             this.quantity = quantity;
             this.price = price;
         }
 
-        // Getters and setters
+        // Getters
         public int getItemId() { return itemId; }
-        public String getName() { return name; }
+        public String getItemName() { return itemName; }
         public int getQuantity() { return quantity; }
-        public void setQuantity(int quantity) { this.quantity = quantity; }
         public double getPrice() { return price; }
     }
 } 
