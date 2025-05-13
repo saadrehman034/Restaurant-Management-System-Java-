@@ -105,10 +105,37 @@ public class LoginController {
 
     private void loadEmployeeDashboard(int userId) {
         try {
+            // First, get the employee's restaurant ID and role
+            int restaurantId = -1;
+            String userRole = "";
+            
+            try (Connection conn = DatabaseConnection.getConnection()) {
+                String query = "SELECT e.restaurantID, e.role FROM Employee e WHERE e.UserID = ?";
+                try (PreparedStatement pstmt = conn.prepareStatement(query)) {
+                    pstmt.setInt(1, userId);
+                    ResultSet rs = pstmt.executeQuery();
+                    
+                    if (rs.next()) {
+                        restaurantId = rs.getInt("restaurantID");
+                        userRole = rs.getString("role");
+                    }
+                }
+            } catch (SQLException e) {
+                e.printStackTrace();
+                showAlert("Error", "Could not load employee information", Alert.AlertType.ERROR);
+                return;
+            }
+            
+            if (restaurantId == -1) {
+                showAlert("Error", "Employee is not assigned to any restaurant", Alert.AlertType.ERROR);
+                return;
+            }
+            
+            // Load the dashboard
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/employee-dashboard.fxml"));
             Parent root = loader.load();
             EmployeeDashboardController controller = loader.getController();
-            controller.initialize(userId);
+            controller.initialize(userId, restaurantId, userRole);
             
             Stage stage = (Stage) loginButton.getScene().getWindow();
             stage.setScene(new Scene(root));
