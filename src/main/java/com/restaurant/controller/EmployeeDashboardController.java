@@ -30,26 +30,25 @@ public class EmployeeDashboardController {
     private int employeeId;
     private String role;
 
-    public void initialize(int userId) {
+    public void initialize(int userId, int employeeId, String role) {
         this.userId = userId;
+        this.employeeId = employeeId;
+        this.role = role;
         loadEmployeeInfo();
         setupButtonVisibility();
     }
 
     private void loadEmployeeInfo() {
         try (Connection conn = DatabaseConnection.getConnection()) {
-            String query = "SELECT e.employeeID, e.role, u.first_name, u.last_name " +
-                          "FROM Employee e " +
-                          "JOIN User u ON e.userID = u.userID " +
-                          "WHERE e.userID = ?";
+            String query = "SELECT u.first_name, u.last_name " +
+                          "FROM User u " +
+                          "WHERE u.userID = ?";
             
             try (PreparedStatement pstmt = conn.prepareStatement(query)) {
                 pstmt.setInt(1, userId);
                 ResultSet rs = pstmt.executeQuery();
                 
                 if (rs.next()) {
-                    employeeId = rs.getInt("employeeID");
-                    role = rs.getString("role");
                     String firstName = rs.getString("first_name");
                     String lastName = rs.getString("last_name");
                     
