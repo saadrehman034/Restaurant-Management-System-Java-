@@ -6,7 +6,7 @@ import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
-import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -16,86 +16,58 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 public class EmployeeComplaintsController {
-    @FXML private ComboBox<String> statusFilter;
     @FXML private TableView<Complaint> complaintsTable;
+    @FXML private TableColumn<Complaint, Integer> complaintIdColumn;
     @FXML private TableColumn<Complaint, Integer> orderIdColumn;
-    @FXML private TableColumn<Complaint, String> customerColumn;
-    @FXML private TableColumn<Complaint, String> complaintColumn;
-    @FXML private TableColumn<Complaint, String> timeColumn;
+    @FXML private TableColumn<Complaint, String> customerNameColumn;
+    @FXML private TableColumn<Complaint, String> messageColumn;
     @FXML private TableColumn<Complaint, String> statusColumn;
-    @FXML private TableColumn<Complaint, Void> actionColumn;
-    
-    @FXML private VBox responseBox;
-    @FXML private TextArea responseArea;
-    
-    private int userId;
-    private int restaurantId;
-    private ObservableList<Complaint> complaints = FXCollections.observableArrayList();
-    private Complaint selectedComplaint;
+    @FXML private TableColumn<Complaint, Button> actionColumn;
 
-    public void initialize(int userId, int restaurantId) {
-        this.userId = userId;
-        this.restaurantId = restaurantId;
-        
-        setupFilters();
+    @FXML private TextArea responseArea;
+    @FXML private Button submitResponseButton;
+
+    private int employeeId;
+    private ObservableList<Complaint> complaints = FXCollections.observableArrayList();
+
+    public void initialize(int employeeId) {
+        this.employeeId = employeeId;
         setupTableColumns();
         loadComplaints();
     }
 
-    private void setupFilters() {
-        statusFilter.getItems().addAll("All", "pending", "responded", "resolved");
-        statusFilter.setValue("All");
-        
-        statusFilter.setOnAction(e -> filterComplaints());
-    }
-
     private void setupTableColumns() {
+        complaintIdColumn.setCellValueFactory(new PropertyValueFactory<>("complaintId"));
         orderIdColumn.setCellValueFactory(new PropertyValueFactory<>("orderId"));
-        customerColumn.setCellValueFactory(new PropertyValueFactory<>("customerName"));
-        complaintColumn.setCellValueFactory(new PropertyValueFactory<>("message"));
-        timeColumn.setCellValueFactory(new PropertyValueFactory<>("time"));
+        customerNameColumn.setCellValueFactory(new PropertyValueFactory<>("customerName"));
+        messageColumn.setCellValueFactory(new PropertyValueFactory<>("message"));
         statusColumn.setCellValueFactory(new PropertyValueFactory<>("status"));
-        
-        // Setup action column with respond button
-        actionColumn.setCellFactory(col -> new TableCell<>() {
-            private final Button respondButton = new Button("Respond");
-            
-            {
-                respondButton.setOnAction(e -> {
-                    Complaint complaint = getTableView().getItems().get(getIndex());
-                    showResponseBox(complaint);
-                });
-            }
-            
-            @Override
-            protected void updateItem(Void item, boolean empty) {
-                super.updateItem(item, empty);
-                setGraphic(empty ? null : respondButton);
-            }
-        });
+        actionColumn.setCellValueFactory(new PropertyValueFactory<>("actionButton"));
     }
 
     private void loadComplaints() {
         try (Connection conn = DatabaseConnection.getConnection()) {
-            String query = "SELECT c.*, o.OrderID, cu.name as customerName, cr.response, cr.responseTime " +
+            String query = "SELECT c.complaintID, c.orderID, c.message, c.status, " +
+                          "u.first_name, u.last_name, " +
+                          "cr.response, cr.responseTime " +
                           "FROM Complaint c " +
-                          "JOIN Odr o ON c.orderID = o.OrderID " +
-                          "JOIN Customer cu ON o.UserID = cu.UserID " +
+                          "JOIN Odr o ON c.orderID = o.orderID " +
+                          "JOIN User u ON o.userID = u.userID " +
                           "LEFT JOIN ComplaintResponse cr ON c.complaintID = cr.complaintID " +
-                          "WHERE o.restaurantID = ? " +
-                          "ORDER BY c.complaintTime DESC";
-            
+                          "WHERE o.restaurantID = (SELECT restaurantID FROM Employee WHERE employeeID = ?) " +
+                          "ORDER BY c.complaintID DESC";
+
             try (PreparedStatement pstmt = conn.prepareStatement(query)) {
-                pstmt.setInt(1, restaurantId);
+                pstmt.setInt(1, employeeId);
                 ResultSet rs = pstmt.executeQuery();
-                
+
                 complaints.clear();
                 while (rs.next()) {
                     Complaint complaint = new Complaint(
-                        rs.getInt("OrderID"),
-                        rs.getString("customerName"),
+                        rs.getInt("complaintID"),
+                        rs.getInt("orderID"),
+                        rs.getString("first_name") + " " + rs.getString("last_name"),
                         rs.getString("message"),
-                        rs.getTimestamp("complaintTime").toLocalDateTime(),
                         rs.getString("status"),
                         rs.getString("response"),
                         rs.getTimestamp("responseTime") != null ? 
@@ -103,7 +75,6 @@ public class EmployeeComplaintsController {
                     );
                     complaints.add(complaint);
                 }
-                
                 complaintsTable.setItems(complaints);
             }
         } catch (SQLException e) {
@@ -112,33 +83,33 @@ public class EmployeeComplaintsController {
         }
     }
 
-    private void filterComplaints() {
-        String status = statusFilter.getValue();
-        
-        ObservableList<Complaint> filteredComplaints = FXCollections.observableArrayList();
-        
-        for (Complaint complaint : complaints) {
-            if (status.equals("All") || complaint.getStatus().equals(status)) {
-                filteredComplaints.add(complaint);
-            }
+    @FXML
+    private void handleViewComplaint() {
+        Complaint selectedComplaint = complaintsTable.getSelectionModel().getSelectedItem();
+        if (selectedComplaint == null) {
+            showAlert("Error", "Please select a complaint to view", Alert.AlertType.ERROR);
+            return;
         }
-        
-        complaintsTable.setItems(filteredComplaints);
-    }
 
-    private void showResponseBox(Complaint complaint) {
-        selectedComplaint = complaint;
-        responseBox.setVisible(true);
-        responseArea.clear();
+        responseArea.setVisible(true);
+        submitResponseButton.setVisible(true);
         
-        if (complaint.getResponse() != null) {
-            responseArea.setText(complaint.getResponse());
+        if (selectedComplaint.getResponse() != null) {
+            responseArea.setText(selectedComplaint.getResponse());
+            responseArea.setEditable(false);
+            submitResponseButton.setDisable(true);
+        } else {
+            responseArea.clear();
+            responseArea.setEditable(true);
+            submitResponseButton.setDisable(false);
         }
     }
 
     @FXML
     private void handleSubmitResponse() {
+        Complaint selectedComplaint = complaintsTable.getSelectionModel().getSelectedItem();
         if (selectedComplaint == null) {
+            showAlert("Error", "Please select a complaint to respond to", Alert.AlertType.ERROR);
             return;
         }
 
@@ -149,44 +120,37 @@ public class EmployeeComplaintsController {
         }
 
         try (Connection conn = DatabaseConnection.getConnection()) {
-            // Insert or update complaint response
-            String query = "INSERT INTO ComplaintResponse (complaintID, response, responseTime) " +
-                          "VALUES ((SELECT complaintID FROM Complaint WHERE orderID = ?), ?, NOW()) " +
-                          "ON DUPLICATE KEY UPDATE response = ?, responseTime = NOW()";
-            
-            try (PreparedStatement pstmt = conn.prepareStatement(query)) {
-                pstmt.setInt(1, selectedComplaint.getOrderId());
-                pstmt.setString(2, response);
-                pstmt.setString(3, response);
-                pstmt.executeUpdate();
-            }
+            conn.setAutoCommit(false);
+            try {
+                // Insert response
+                String responseQuery = "INSERT INTO ComplaintResponse (complaintID, responderID, response) VALUES (?, ?, ?)";
+                try (PreparedStatement pstmt = conn.prepareStatement(responseQuery)) {
+                    pstmt.setInt(1, selectedComplaint.getComplaintId());
+                    pstmt.setInt(2, employeeId);
+                    pstmt.setString(3, response);
+                    pstmt.executeUpdate();
+                }
 
-            // Update complaint status
-            String updateQuery = "UPDATE Complaint SET status = 'responded' WHERE orderID = ?";
-            try (PreparedStatement pstmt = conn.prepareStatement(updateQuery)) {
-                pstmt.setInt(1, selectedComplaint.getOrderId());
-                pstmt.executeUpdate();
-            }
+                // Update complaint status
+                String statusQuery = "UPDATE Complaint SET status = 'responded' WHERE complaintID = ?";
+                try (PreparedStatement pstmt = conn.prepareStatement(statusQuery)) {
+                    pstmt.setInt(1, selectedComplaint.getComplaintId());
+                    pstmt.executeUpdate();
+                }
 
-            showAlert("Success", "Response submitted successfully", Alert.AlertType.INFORMATION);
-            handleCloseResponse();
-            loadComplaints();
+                conn.commit();
+                showAlert("Success", "Response submitted successfully", Alert.AlertType.INFORMATION);
+                loadComplaints();
+                responseArea.setVisible(false);
+                submitResponseButton.setVisible(false);
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
         } catch (SQLException e) {
             e.printStackTrace();
             showAlert("Error", "Could not submit response", Alert.AlertType.ERROR);
         }
-    }
-
-    @FXML
-    private void handleCloseResponse() {
-        responseBox.setVisible(false);
-        selectedComplaint = null;
-        responseArea.clear();
-    }
-
-    @FXML
-    private void handleRefresh() {
-        loadComplaints();
     }
 
     private void showAlert(String title, String content, Alert.AlertType type) {
@@ -199,34 +163,43 @@ public class EmployeeComplaintsController {
 
     // Inner class for complaint data model
     public static class Complaint {
+        private int complaintId;
         private int orderId;
         private String customerName;
         private String message;
-        private LocalDateTime complaintTime;
         private String status;
         private String response;
         private LocalDateTime responseTime;
+        private Button actionButton;
 
-        public Complaint(int orderId, String customerName, String message, 
-                        LocalDateTime complaintTime, String status, String response, 
-                        LocalDateTime responseTime) {
+        public Complaint(int complaintId, int orderId, String customerName, String message,
+                        String status, String response, LocalDateTime responseTime) {
+            this.complaintId = complaintId;
             this.orderId = orderId;
             this.customerName = customerName;
             this.message = message;
-            this.complaintTime = complaintTime;
             this.status = status;
             this.response = response;
             this.responseTime = responseTime;
+            this.actionButton = new Button();
+            updateActionButton();
+        }
+
+        private void updateActionButton() {
+            if ("pending".equals(status)) {
+                actionButton.setText("Respond");
+            } else {
+                actionButton.setText("View Response");
+            }
         }
 
         // Getters
+        public int getComplaintId() { return complaintId; }
         public int getOrderId() { return orderId; }
         public String getCustomerName() { return customerName; }
         public String getMessage() { return message; }
-        public String getTime() { 
-            return complaintTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")); 
-        }
         public String getStatus() { return status; }
         public String getResponse() { return response; }
+        public Button getActionButton() { return actionButton; }
     }
 } 

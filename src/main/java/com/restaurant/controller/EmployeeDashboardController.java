@@ -1,99 +1,168 @@
 package com.restaurant.controller;
 
+import com.restaurant.util.DatabaseConnection;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
-import javafx.scene.layout.StackPane;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 public class EmployeeDashboardController {
-    @FXML private StackPane contentArea;
-    
+    @FXML private Label welcomeLabel;
+    @FXML private Label roleLabel;
+    @FXML private Button manageMenuButton;
+    @FXML private Button manageOrdersButton;
+    @FXML private Button manageDeliveriesButton;
+    @FXML private Button manageReservationsButton;
+    @FXML private Button manageComplaintsButton;
+    @FXML private Button logoutButton;
+
     private int userId;
-    private int restaurantId;
-    private String userRole;
+    private int employeeId;
+    private String role;
 
-    public void initialize(int userId, int restaurantId, String userRole) {
+    public void initialize(int userId) {
         this.userId = userId;
-        this.restaurantId = restaurantId;
-        this.userRole = userRole;
-        
-        // Load default view (Orders)
-        handleOrders();
+        loadEmployeeInfo();
+        setupButtonVisibility();
+    }
+
+    private void loadEmployeeInfo() {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            String query = "SELECT e.employeeID, e.role, u.first_name, u.last_name " +
+                          "FROM Employee e " +
+                          "JOIN User u ON e.userID = u.userID " +
+                          "WHERE e.userID = ?";
+            
+            try (PreparedStatement pstmt = conn.prepareStatement(query)) {
+                pstmt.setInt(1, userId);
+                ResultSet rs = pstmt.executeQuery();
+                
+                if (rs.next()) {
+                    employeeId = rs.getInt("employeeID");
+                    role = rs.getString("role");
+                    String firstName = rs.getString("first_name");
+                    String lastName = rs.getString("last_name");
+                    
+                    welcomeLabel.setText("Welcome, " + firstName + " " + lastName);
+                    roleLabel.setText("Role: " + role);
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            showAlert("Error", "Could not load employee information", Alert.AlertType.ERROR);
+        }
+    }
+
+    private void setupButtonVisibility() {
+        // Show/hide buttons based on role
+        manageMenuButton.setVisible(role.equals("manager") || role.equals("chef"));
+        manageOrdersButton.setVisible(true); // All employees can see orders
+        manageDeliveriesButton.setVisible(role.equals("delivery"));
+        manageReservationsButton.setVisible(role.equals("manager") || role.equals("waiter"));
+        manageComplaintsButton.setVisible(role.equals("manager"));
     }
 
     @FXML
-    private void handleProfile() {
-        loadView("/fxml/employee-profile.fxml");
+    private void handleManageMenu() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/employee-menu.fxml"));
+            Parent root = loader.load();
+            EmployeeMenuController controller = loader.getController();
+            controller.initialize(employeeId);
+            
+            Stage stage = (Stage) manageMenuButton.getScene().getWindow();
+            stage.setScene(new Scene(root));
+        } catch (IOException e) {
+            e.printStackTrace();
+            showAlert("Error", "Could not load menu management page", Alert.AlertType.ERROR);
+        }
     }
 
     @FXML
-    private void handleOrders() {
-        loadView("/fxml/employee-orders.fxml");
+    private void handleManageOrders() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/employee-orders.fxml"));
+            Parent root = loader.load();
+            EmployeeOrdersController controller = loader.getController();
+            controller.initialize(employeeId);
+            
+            Stage stage = (Stage) manageOrdersButton.getScene().getWindow();
+            stage.setScene(new Scene(root));
+        } catch (IOException e) {
+            e.printStackTrace();
+            showAlert("Error", "Could not load orders management page", Alert.AlertType.ERROR);
+        }
     }
 
     @FXML
-    private void handleDeliveries() {
-        loadView("/fxml/employee-deliveries.fxml");
+    private void handleManageDeliveries() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/employee-deliveries.fxml"));
+            Parent root = loader.load();
+            EmployeeDeliveriesController controller = loader.getController();
+            controller.initialize(employeeId);
+            
+            Stage stage = (Stage) manageDeliveriesButton.getScene().getWindow();
+            stage.setScene(new Scene(root));
+        } catch (IOException e) {
+            e.printStackTrace();
+            showAlert("Error", "Could not load deliveries management page", Alert.AlertType.ERROR);
+        }
     }
 
     @FXML
-    private void handleComplaints() {
-        loadView("/fxml/employee-complaints.fxml");
+    private void handleManageReservations() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/employee-reservations.fxml"));
+            Parent root = loader.load();
+            EmployeeReservationsController controller = loader.getController();
+            controller.initialize(employeeId);
+            
+            Stage stage = (Stage) manageReservationsButton.getScene().getWindow();
+            stage.setScene(new Scene(root));
+        } catch (IOException e) {
+            e.printStackTrace();
+            showAlert("Error", "Could not load reservations management page", Alert.AlertType.ERROR);
+        }
     }
 
     @FXML
-    private void handleFeedback() {
-        loadView("/fxml/employee-feedback.fxml");
+    private void handleManageComplaints() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/employee-complaints.fxml"));
+            Parent root = loader.load();
+            EmployeeComplaintsController controller = loader.getController();
+            controller.initialize(employeeId);
+            
+            Stage stage = (Stage) manageComplaintsButton.getScene().getWindow();
+            stage.setScene(new Scene(root));
+        } catch (IOException e) {
+            e.printStackTrace();
+            showAlert("Error", "Could not load complaints management page", Alert.AlertType.ERROR);
+        }
     }
 
     @FXML
     private void handleLogout() {
         try {
-            // Load login view
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/login.fxml"));
             Parent root = loader.load();
             
-            // Get the current stage
-            Stage stage = (Stage) contentArea.getScene().getWindow();
-            
-            // Set the new scene
-            Scene scene = new Scene(root);
-            stage.setScene(scene);
-            stage.show();
+            Stage stage = (Stage) logoutButton.getScene().getWindow();
+            stage.setScene(new Scene(root));
         } catch (IOException e) {
             e.printStackTrace();
-            showAlert("Error", "Could not load login view", Alert.AlertType.ERROR);
-        }
-    }
-
-    private void loadView(String fxmlPath) {
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource(fxmlPath));
-            Parent view = loader.load();
-            
-            // Initialize the controller with necessary data
-            if (loader.getController() instanceof EmployeeProfileController) {
-                ((EmployeeProfileController) loader.getController()).initialize(userId);
-            } else if (loader.getController() instanceof EmployeeOrdersController) {
-                ((EmployeeOrdersController) loader.getController()).initialize(userId, restaurantId);
-            } else if (loader.getController() instanceof EmployeeDeliveriesController) {
-                ((EmployeeDeliveriesController) loader.getController()).initialize(userId, restaurantId);
-            } else if (loader.getController() instanceof EmployeeComplaintsController) {
-                ((EmployeeComplaintsController) loader.getController()).initialize(userId, restaurantId);
-            } else if (loader.getController() instanceof EmployeeFeedbackController) {
-                ((EmployeeFeedbackController) loader.getController()).initialize(userId, restaurantId);
-            }
-            
-            contentArea.getChildren().clear();
-            contentArea.getChildren().add(view);
-        } catch (IOException e) {
-            e.printStackTrace();
-            showAlert("Error", "Could not load view: " + fxmlPath, Alert.AlertType.ERROR);
+            showAlert("Error", "Could not load login page", Alert.AlertType.ERROR);
         }
     }
 
