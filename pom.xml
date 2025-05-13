@@ -80,6 +80,9 @@
                 <version>0.0.8</version>
                 <configuration>
                     <mainClass>com.restaurant.Main</mainClass>
+                    <options>
+                        <option>--module-path "C:/Users/PMLS/Downloads/openjfx-24.0.1_windows-x64_bin-sdk/javafx-sdk-24.0.1/lib" --add-modules javafx.controls,javafx.fxml,javafx.graphics,javafx.base</option>
+                    </options>
                 </configuration>
             </plugin>
         </plugins>
